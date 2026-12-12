@@ -5,7 +5,7 @@
 
 A two-wheeled inverted-pendulum robot developed to investigate **feedback stabilization** using inertial measurements, embedded motor control, and dynamic-system modelling. The project combines a physical ESP32-based prototype with MATLAB and Simulink analyses.
 
-> **Evidence note:** The graphs and performance numbers cited here come from **simulation**, not calibrated measurements from the physical robot. Original firmware and editable MATLAB/Simulink source files have not been supplied in this repository.
+> **Evidence note:** The graphs and performance numbers cited here come from **simulation**, not calibrated measurements from the physical robot. The original ESP32 firmware is now included; editable MATLAB/Simulink source files have not been supplied.
 
 ## System overview
 
@@ -24,9 +24,22 @@ The robot uses the **MPU6050** to measure acceleration and angular velocity. The
 
 ## Original physical prototype
 
-The project includes a real assembled two-wheel robot with an acrylic frame, mounted electronics, battery and geared motors. **The original photograph and demonstration video are preserved in the accompanying media upload package.** They will be shown here after they are added to the repository.
+The project includes a real assembled two-wheel robot with an acrylic frame, mounted electronics, battery and geared motors.
+
+<p align="center"><img src="media/robot-prototype.webp" alt="Original physical two-wheel self-balancing robot prototype" width="420"></p>
+
+**[▶ Watch the original robot demonstration video](media/robot-demonstration.mp4)**
 
 The uploaded media are documentation of the physical build. A static photograph alone is not proof of a particular stability metric.
+
+## Source code and dashboard
+
+- **[ESP32 balancing firmware (Arduino sketch)](firmware/SelfBalancingRobot/SelfBalancingRobot.ino)** — automatic startup, MPU6050 Gyro Y processing, PID, TB6612FNG PWM and fall shutdown. Targets ESP32 Arduino Core 3.x.
+- **[Standalone HTML monitoring dashboard](dashboard/SelfBalancingRobot_Dashboard_Updated.html)** — UI for telemetry graphs and tuning in a separate Wi-Fi/API-capable firmware variant.
+
+**Important compatibility note:** The included `.ino` sketch explicitly uses **no Wi-Fi or HTTP server**. It does **not** implement the dashboard's `/data`, `/start`, `/stop`, `/calibrate`, `/zero`, `/toggleDirection` or `/settings` endpoints. Accordingly, the dashboard is preserved as a separate interface artifact; it **cannot control or monitor this sketch as supplied**. Do not infer that the pair is an integrated working Wi-Fi system.
+
+The gyro-only angle estimate accumulates drift, and `gyroScale = 0.50` modifies the physical angle estimate. The controller should be tested with the wheels raised initially and a reliable power disconnect available.
 
 ## Control theory
 
@@ -74,9 +87,29 @@ Actual wiring, axis orientation, PWM scale and motor direction must be checked a
 
 ## Project evidence and available sources
 
-The project report contains original control diagrams, an inverted-pendulum free-body illustration, a control-algorithm flowchart and MATLAB/Simulink figures. The complete project photo and video, along with selected plots, are available in the prepared media upload package. Those files are **not yet hosted in this repository**; the README deliberately avoids broken image links.
+The report-derived control diagrams and MATLAB/Simulink figures have been uploaded alongside the original project photo and video. Each illustration is shown only once in this README. The links below are to actual repository files.
 
-The original Arduino/ESP32 firmware, MATLAB `.m` scripts and Simulink `.slx` models have not been supplied. They should be added only when the authentic source files become available.
+### Mechanical model
+
+![Inverted-pendulum physical model](assets/inverted-pendulum-model.png)
+
+### Simulation: open-loop instability
+
+![Open-loop tilt response](simulation/open-loop-response.png)
+
+### Simulation: closed-loop PID vs LQR
+
+![Closed-loop response](simulation/closed-loop-pid-lqr.png)
+
+### Simulation: derivative-gain tuning
+
+![Derivative-gain comparison](simulation/derivative-gain-comparison.png)
+
+### Embedded control flow
+
+![Balancing firmware control flowchart](assets/control-algorithm-flowchart.png)
+
+The original Arduino/ESP32 firmware is now available in `firmware/`. MATLAB `.m` scripts and Simulink `.slx` models have not been supplied; those should only be added when authentic source files become available.
 
 See [project source and verification notes](docs/SOURCE-NOTES.md).
 
