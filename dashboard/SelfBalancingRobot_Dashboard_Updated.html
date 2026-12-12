@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 Self-Balancing Robot Dashboard</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#101319;color:#eef2f7;font:16px Arial,sans-serif;padding:18px}
+main{max-width:900px;margin:auto}h1{text-align:center;font-size:1.7rem}
+.card{background:#1c222c;border:1px solid #303949;border-radius:14px;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:#111720;padding:14px;border-radius:10px;overflow-wrap:anywhere}
+.big{font-size:2.3rem;font-weight:bold;text-align:center;margin:15px 0}
+.value{font-size:1.35rem;font-weight:bold;margin-top:8px}
+label{display:block;margin:13px 0 5px}input[type=number],input[type=text]{width:100%;padding:10px;border-radius:8px;border:1px solid #4b5668;background:#0e131b;color:white;font-size:1rem}
+input[type=range]{width:100%}.rangevalue{float:right;font-weight:bold}
+button{width:100%;padding:12px;border:0;border-radius:9px;margin-top:9px;color:white;font-weight:bold;font-size:1rem;cursor:pointer}
+.green{background:#12834b}.blue{background:#246bd6}.red{background:#bd3039}.orange{background:#b76b12}.grey{background:#475569}
+small,.muted{color:#b4bfce;line-height:1.5}.status{text-align:center;font-size:1.2rem;font-weight:bold}
+.rowbuttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+#connection{padding:10px;border-radius:8px;background:#34302a;color:#ffd58a}
+.warning{line-height:1.55;color:#ffd58a}
+.graph-wrap{background:#101720;border:1px solid #303949;border-radius:10px;padding:10px}.graph-wrap canvas{display:block;width:100%;height:260px}.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;color:#cbd5e1;margin:8px 2px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>🤖 Self-Balancing Robot</h1>
+<div class="card">
+  <h2>Connection</h2>
+  <label for="base">ESP32 IP address / API base URL</label>
+  <input id="base" type="text" placeholder="http://192.168.1.100">
+  <div class="rowbuttons">
+    <button class="blue" onclick="saveBaseAndConnect()">SAVE IP & CONNECT</button>
+    <button class="grey" onclick="connectNow()">RECONNECT</button>
+  </div>
+  <p id="connection">Not connected yet. Enter the ESP32 IP printed in Serial Monitor.</p>
+  <small>This page is a separate file on your laptop. It remembers the IP and settings in this browser.</small>
+</div>
+
+<div class="card">
+  <h2>Live data</h2>
+  <div class="status" id="status">DISCONNECTED</div>
+  <div class="big"><span id="angle">0.00</span>°</div>
+  <div class="grid">
+    <div class="tile">Scaled Gyro Y<div class="value"><span id="gyroY">0.00</span> °/s</div></div>
+    <div class="tile">Raw calibrated Gyro Y<div class="value"><span id="rawGyroY">0.00</span> °/s</div></div>
+    <div class="tile">Gyro offset<div class="value"><span id="offset">0.00</span> °/s</div></div>
+    <div class="tile">PID output<div class="value"><span id="output">0.00</span></div></div>
+    <div class="tile">Error<div class="value"><span id="error">0.00</span></div></div>
+    <div class="tile">Balance target<div class="value"><span id="balanceLive">0.00</span>°</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Live Gyro Output Graph</h2>
+  <p class="muted">Recent scaled Gyro Y and raw calibrated Gyro Y readings update as data arrives.</p>
+  <div class="graph-wrap"><canvas id="gyroGraph" aria-label="Live gyro output graph"></canvas><div class="legend"><span><i class="dot" style="background:#4da3ff"></i>Scaled Gyro Y (°/s)</span><span><i class="dot" style="background:#ffb454"></i>Raw calibrated Gyro Y (°/s)</span></div></div>
+  <button class="grey" onclick="clearGraph()">CLEAR GRAPH</button>
+</div>
+
+<div class="card">
+  <h2>Robot controls</h2>
+  <div class="rowbuttons">
+    <button class="green" onclick="apiAction('/start')">START BALANCING</button>
+    <button class="red" onclick="apiAction('/stop')">STOP MOTORS</button>
+    <button class="orange" onclick="apiAction('/calibrate')">CALIBRATE GYRO (KEEP STILL)</button>
+    <button class="blue" onclick="apiAction('/zero')">SET CURRENT ANGLE TO ZERO</button>
+    <button class="grey" id="directionButton" onclick="toggleDirection()">TOGGLE FORWARD / BACKWARD</button>
+  </div>
+  <p class="muted">Direction toggle reverses both motor directions. Test with the wheels raised before balancing.</p>
+</div>
+
+<div class="card">
+  <h2>PID settings</h2>
+  <div class="grid">
+    <div><label for="kp">Kp</label><input id="kp" type="number" min="0" max="500" step="0.1" value="8"></div>
+    <div><label for="ki">Ki</label><input id="ki" type="number" min="0" max="100" step="0.01" value="0"></div>
+    <div><label for="kd">Kd</label><input id="kd" type="number" min="0" max="100" step="0.01" value="0.3"></div>
+    <div><label for="balance">Balance target (°)</label><input id="balance" type="number" min="-20" max="20" step="0.1" value="0"></div>
+  </div>
+  <button class="blue" onclick="applySettings()">APPLY PID SETTINGS</button>
+</div>
+
+<div class="card">
+  <h2>Save PID values to TXT</h2>
+  <p class="muted">Downloads a text file with the current PID values and related settings. Click Apply first if you want the file to match the ESP32 settings.</p>
+  <button class="orange" onclick="savePIDText()">SAVE PID VALUES AS .TXT</button>
+  <pre id="pidTextPreview" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101720;padding:12px;border-radius:8px;color:#dce6f3"></pre>
+</div>
+
+<div class="card">
+  <h2>Separate motor PWM ceilings</h2>
+  <p class="muted">Each motor receives the same signed PID command, but its output is independently scaled by its own PWM ceiling. 0 = off, 255 = full scale.</p>
+  <label for="leftPWM">Left motor PWM ceiling <span class="rangevalue" id="leftPWMLabel">100</span></label>
+  <input id="leftPWM" type="range" min="0" max="255" value="100" oninput="updateRangeLabels()">
+  <label for="rightPWM">Right motor PWM ceiling <span class="rangevalue" id="rightPWMLabel">100</span></label>
+  <input id="rightPWM" type="range" min="0" max="255" value="100" oninput="updateRangeLabels()">
+  <button class="blue" onclick="applySettings()">APPLY MOTOR PWM</button>
+</div>
+
+<div class="card">
+  <h2>Gyro response prescaler</h2>
+  <p class="muted">This scales the calibrated, filtered Gyro Y rate before it is integrated into the angle. Lower values make the displayed angle change more slowly, but also make the balancing estimate less accurate. Start at 0.50 and adjust in small steps.</p>
+  <label for="gyroScale">Gyro Y scale <span class="rangevalue" id="gyroScaleLabel">0.50×</span></label>
+  <input id="gyroScale" type="range" min="0.10" max="1.00" step="0.05" value="0.50" oninput="updateRangeLabels()">
+  <label for="filter">Gyro low-pass filter alpha <span class="rangevalue" id="filterLabel">0.20</span></label>
+  <input id="filter" type="range" min="0.02" max="1.00" step="0.02" value="0.20" oninput="updateRangeLabels()">
+  <p class="muted">Smaller filter alpha = smoother output but more delay. Too much delay can make balancing worse.</p>
+  <button class="blue" onclick="applySettings()">APPLY GYRO SETTINGS</button>
+</div>
+
+<div class="card warning">
+  <b>Safety note:</b> Gyro-only angle integration drifts over time. A gyro prescaler changes the angle estimate, not just the display. Keep the wheels raised for initial tests, keep one hand near the power switch, and stop immediately if the correction drives the robot farther from upright.
+</div>
+</main>
+
+<script>
+let baseURL = "";
+let polling = false;
+let requestInProgress = false;
+const $ = id => document.getElementById(id);
+
+function cleanBase(value) {
+  return value.trim().replace(/\/+$/, "");
+}
+function setConnection(message, good=false) {
+  $("connection").textContent = message;
+  $("connection").style.background = good ? "#123b2b" : "#34302a";
+  $("connection").style.color = good ? "#a7f3c4" : "#ffd58a";
+}
+function saveBaseAndConnect() {
+  baseURL = cleanBase($("base").value);
+  if (!baseURL) { setConnection("Enter the ESP32 IP address first."); return; }
+  if (!/^https?:\/\//i.test(baseURL)) baseURL = "http://" + baseURL;
+  $("base").value = baseURL;
+  localStorage.setItem("robotBaseURL", baseURL);
+  connectNow();
+}
+function connectNow() {
+  baseURL = cleanBase($("base").value || localStorage.getItem("robotBaseURL") || "");
+  if (!baseURL) { setConnection("Enter the ESP32 IP address first."); return; }
+  if (!/^https?:\/\//i.test(baseURL)) baseURL = "http://" + baseURL;
+  $("base").value = baseURL;
+  localStorage.setItem("robotBaseURL", baseURL);
+  pollData();
+}
+async function api(path) {
+  if (!baseURL) connectNow();
+  if (!baseURL) throw new Error("Set the ESP32 IP address first.");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(baseURL + path, {
+      method: "GET", cache: "no-store", signal: controller.signal
+    });
+    const body = await response.text();
+    if (!response.ok) throw new Error(body || ("HTTP " + response.status));
+    return body;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function apiAction(path) {
+  try {
+    const message = await api(path);
+    setConnection(message, true);
+    if (path === "/calibrate" || path === "/zero") await pollData();
+  } catch (e) {
+    setConnection("Request failed: " + e.message + ". Check Wi-Fi and ESP32 IP.");
+  }
+}
+async function toggleDirection() {
+  await apiAction("/toggleDirection");
+}
+function updateRangeLabels() {
+  $("leftPWMLabel").textContent = $("leftPWM").value;
+  $("rightPWMLabel").textContent = $("rightPWM").value;
+  $("gyroScaleLabel").textContent = Number($("gyroScale").value).toFixed(2) + "×";
+  $("filterLabel").textContent = Number($("filter").value).toFixed(2);
+}
+async function applySettings() {
+  const params = new URLSearchParams({
+    kp: $("kp").value, ki: $("ki").value, kd: $("kd").value,
+    balance: $("balance").value,
+    leftPWM: $("leftPWM").value, rightPWM: $("rightPWM").value,
+    gyroScale: $("gyroScale").value, filter: $("filter").value
+  });
+  try {
+    const message = await api("/settings?" + params.toString());
+    localStorage.setItem("robotSettings", JSON.stringify(Object.fromEntries(params)));
+    setConnection(message, true);
+  } catch (e) {
+    setConnection("Could not apply settings: " + e.message);
+  }
+}
+async function pollData() {
+  if (requestInProgress || !baseURL) return;
+  requestInProgress = true;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1800);
+    const response = await fetch(baseURL + "/data", {
+      cache: "no-store", signal: controller.signal
+    });
+    clearTimeout(timeout);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const d = await response.json();
+    addGraphPoint(d.gyroY, d.rawGyroY);
+    $("angle").textContent = Number(d.angle).toFixed(2);
+    $("gyroY").textContent = Number(d.gyroY).toFixed(2);
+    $("rawGyroY").textContent = Number(d.rawGyroY).toFixed(2);
+    $("offset").textContent = Number(d.offset).toFixed(3);
+    $("output").textContent = Number(d.output).toFixed(1);
+    $("error").textContent = Number(d.error).toFixed(2);
+    $("balanceLive").textContent = Number(d.balance).toFixed(2);
+    $("status").textContent = d.fall ? "FALL SAFETY — STOPPED" : d.balancing ? "BALANCING" : "STOPPED";
+    $("directionButton").textContent = d.direction === 1 ? "TOGGLE DIRECTION (NORMAL)" : "TOGGLE DIRECTION (REVERSED)";
+    // Synchronize controls from the ESP32, but do not overwrite a field while user is typing.
+    if (document.activeElement.id !== "leftPWM") $("leftPWM").value = d.leftPWM;
+    if (document.activeElement.id !== "rightPWM") $("rightPWM").value = d.rightPWM;
+    if (document.activeElement.id !== "gyroScale") $("gyroScale").value = d.gyroScale;
+    updateRangeLabels();
+    setConnection("Connected to " + baseURL, true);
+  } catch (e) {
+    setConnection("Dashboard cannot reach " + baseURL + ". " + e.message);
+    $("status").textContent = "DISCONNECTED";
+  } finally {
+    requestInProgress = false;
+  }
+}
+// Rolling graph history keeps the live chart responsive.
+const gyroHistory=[];const MAX_GRAPH_POINTS=120;
+function addGraphPoint(scaled,raw){gyroHistory.push({scaled:Number(scaled)||0,raw:Number(raw)||0});while(gyroHistory.length>MAX_GRAPH_POINTS)gyroHistory.shift();drawGyroGraph();}
+function clearGraph(){gyroHistory.length=0;drawGyroGraph();}
+function drawGyroGraph(){const c=$("gyroGraph");if(!c)return;const w=c.getBoundingClientRect().width;if(w<10)return;const h=260,dpr=window.devicePixelRatio||1;c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);const x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);const L=48,R=12,T=16,B=28,pw=w-L-R,ph=h-T-B;x.font="11px Arial";x.lineWidth=1;x.strokeStyle="#303949";x.fillStyle="#b4bfce";if(gyroHistory.length<2){x.fillText("Waiting for gyro samples…",L+8,T+20);return;}let m=5;gyroHistory.forEach(p=>m=Math.max(m,Math.abs(p.scaled),Math.abs(p.raw)));m=Math.ceil(m/5)*5;const yy=v=>T+(m-v)/(2*m)*ph;for(let i=0;i<=4;i++){const v=m-2*m*i/4,y=T+ph*i/4;x.beginPath();x.moveTo(L,y);x.lineTo(w-R,y);x.stroke();x.fillText(v.toFixed(0),4,y+4);}x.strokeStyle="#657184";x.beginPath();x.moveTo(L,yy(0));x.lineTo(w-R,yy(0));x.stroke();function line(key,color){x.strokeStyle=color;x.lineWidth=2;x.beginPath();gyroHistory.forEach((p,i)=>{const xx=L+i/(MAX_GRAPH_POINTS-1)*pw,y=yy(p[key]);if(i===0)x.moveTo(xx,y);else x.lineTo(xx,y);});x.stroke();}line("scaled","#4da3ff");line("raw","#ffb454");x.fillStyle="#b4bfce";x.fillText("Older",L,h-7);x.fillText("Latest",w-R-35,h-7);}
+window.addEventListener("resize",drawGyroGraph);
+function makePIDText(){return ["ESP32 SELF-BALANCING ROBOT - PID SETTINGS","Saved: "+new Date().toLocaleString(),"ESP32 API: "+(baseURL||$("base").value||"Not set"),"","PID settings","Kp: "+$("kp").value,"Ki: "+$("ki").value,"Kd: "+$("kd").value,"Balance target (deg): "+$("balance").value,"","Motor PWM ceilings","Left motor PWM: "+$("leftPWM").value+" / 255","Right motor PWM: "+$("rightPWM").value+" / 255","","Gyroscope settings","Gyro Y scale: "+$("gyroScale").value+"x","Low-pass filter alpha: "+$("filter").value,"","Note: Gyro-only angle integration drifts over time."].join("\n");}
+function savePIDText(){const txt=makePIDText();$("pidTextPreview").textContent=txt;const blob=new Blob([txt+"\n"],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="self_balancing_PID_"+new Date().toISOString().replace(/[:.]/g,"-")+".txt";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+
+function loadSavedSettings() {
+  const savedBase = localStorage.getItem("robotBaseURL");
+  if (savedBase) { $("base").value = savedBase; baseURL = savedBase; }
+  try {
+    const s = JSON.parse(localStorage.getItem("robotSettings") || "{}");
+    ["kp","ki","kd","balance","leftPWM","rightPWM","gyroScale","filter"].forEach(k => {
+      if (s[k] !== undefined && $(k)) $(k).value = s[k];
+    });
+  } catch (_) {}
+  updateRangeLabels();
+  if ($("pidTextPreview")) $("pidTextPreview").textContent = makePIDText();
+}
+["kp","ki","kd","balance","leftPWM","rightPWM","gyroScale","filter"].forEach(id => { $(id).addEventListener("input", () => { if ($("pidTextPreview")) $("pidTextPreview").textContent = makePIDText(); }); });
+loadSavedSettings();
+// One request at a time: avoids piling up fetches and freezing the dashboard when Wi-Fi is weak.
+setInterval(pollData, 250);
+if (baseURL) setTimeout(pollData, 250);
+</script>
+</body>
+</html>
