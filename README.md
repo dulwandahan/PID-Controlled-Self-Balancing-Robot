@@ -7,9 +7,15 @@ A two-wheeled inverted-pendulum robot developed to investigate **feedback stabil
 
 > **Evidence note:** The graphs and performance numbers cited here come from **simulation**, not calibrated measurements from the physical robot. The original ESP32 firmware is now included; editable MATLAB/Simulink source files have not been supplied.
 
+## Original robot prototype
+
+![Original assembled ESP32 two-wheel self-balancing robot](https://raw.githubusercontent.com/dulwandahan/PID-Controlled-Self-Balancing-Robot/main/media/robot-prototype.webp)
+
+*Actual two-wheel robot with acrylic frame, electronics and geared motors.*
+
 ## System overview
 
-![Original balance-control signal-flow diagram](assets/control-architecture.svg)
+![Original balance-control signal-flow diagram](https://raw.githubusercontent.com/dulwandahan/PID-Controlled-Self-Balancing-Robot/main/assets/control-architecture.svg)
 
 The robot uses the **MPU6050** to measure acceleration and angular velocity. The **ESP32** processes these measurements, estimates body tilt and computes corrective motor commands. The **TB6612FNG** dual H-bridge drives two geared DC motors to respond to disturbances.
 
@@ -25,8 +31,6 @@ The robot uses the **MPU6050** to measure acceleration and angular velocity. The
 ## Original physical prototype
 
 The project includes a real assembled two-wheel robot with an acrylic frame, mounted electronics, battery and geared motors.
-
-<p align="center"><img src="media/robot-prototype.webp" alt="Original physical two-wheel self-balancing robot prototype" width="420"></p>
 
 **[▶ Watch the original robot demonstration video](media/robot-demonstration.mp4)**
 
@@ -64,7 +68,7 @@ The original IE3034 report documents a simulated open-loop response from a 5° i
 | Steady-state tilt error | 0.005° | 0.193° |
 | Position drift at 3 s | 0.122 m | 0.003 m |
 
-These figures **must not be interpreted as verified physical robot performance**. The simulation image files are in the separate media package.
+These figures **must not be interpreted as verified physical robot performance**. The simulation figures are included directly in this repository.
 
 ## Report-documented connections
 
@@ -91,23 +95,23 @@ The report-derived control diagrams and MATLAB/Simulink figures have been upload
 
 ### Mechanical model
 
-![Inverted-pendulum physical model](assets/inverted-pendulum-model.png)
+![Inverted-pendulum physical model](https://raw.githubusercontent.com/dulwandahan/PID-Controlled-Self-Balancing-Robot/main/assets/inverted-pendulum-model.png)
 
 ### Simulation: open-loop instability
 
-![Open-loop tilt response](simulation/open-loop-response.png)
+![Open-loop tilt response](https://raw.githubusercontent.com/dulwandahan/PID-Controlled-Self-Balancing-Robot/main/simulation/open-loop-response.png)
 
 ### Simulation: closed-loop PID vs LQR
 
-![Closed-loop response](simulation/closed-loop-pid-lqr.png)
+![Closed-loop response](https://raw.githubusercontent.com/dulwandahan/PID-Controlled-Self-Balancing-Robot/main/simulation/closed-loop-pid-lqr.png)
 
 ### Simulation: derivative-gain tuning
 
-![Derivative-gain comparison](simulation/derivative-gain-comparison.png)
+![Derivative-gain comparison](https://raw.githubusercontent.com/dulwandahan/PID-Controlled-Self-Balancing-Robot/main/simulation/derivative-gain-comparison.png)
 
 ### Embedded control flow
 
-![Balancing firmware control flowchart](assets/control-algorithm-flowchart.png)
+![Balancing firmware control flowchart](https://raw.githubusercontent.com/dulwandahan/PID-Controlled-Self-Balancing-Robot/main/assets/control-algorithm-flowchart.png)
 
 The original Arduino/ESP32 firmware is now available in `firmware/`. MATLAB `.m` scripts and Simulink `.slx` models have not been supplied; those should only be added when authentic source files become available.
 
